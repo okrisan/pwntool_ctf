@@ -1,4 +1,4 @@
-"""Orchestrazione del core condiviso da CLI e GUI"""
+"""Orchestrazione del core condiviso da CLI e GUI."""
 
 from __future__ import annotations
 

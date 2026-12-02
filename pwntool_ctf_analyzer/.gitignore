@@ -7,4 +7,5 @@ dist/
 
 # Core dump di challenge locali
 core
+core.*
 *.core
