@@ -36,6 +36,14 @@ if (-not $PythonCommand) {
 
 Push-Location $RootDir
 try {
+    $RequiredFiles = @('pwntool\__init__.py', 'pwntool\core.py', 'pwntool\gui.py', 'pwntool\cli.py', 'pyproject.toml')
+    foreach ($RelativeFile in $RequiredFiles) {
+        if (-not (Test-Path (Join-Path $RootDir $RelativeFile))) {
+            throw "File del progetto mancante: $RelativeFile. Estrarre nuovamente lo ZIP completo."
+        }
+    }
+    $env:PYTHONPATH = "$RootDir" + [IO.Path]::PathSeparator + $env:PYTHONPATH
+
     if (-not (Test-Path $VenvPython)) {
         Write-Host '[1/5] Creazione ambiente virtuale'
         if ($PythonCommand -eq 'py') { Invoke-Checked 'py' @('-3', '-m', 'venv', $VenvDir) }
@@ -63,7 +71,7 @@ try {
     }
 
     Write-Host '[5/5] Verifica dipendenze principali'
-    $VerifyCode = "import importlib; [importlib.import_module(m) for m in ('elftools','capstone','pwn','PySide6')]; print('Dipendenze runtime principali: OK')"
+    $VerifyCode = "import importlib, pwntool; [importlib.import_module(m) for m in ('elftools','capstone','pwn','PySide6','pwntool.core','pwntool.gui','pwntool.cli')]; print('Dipendenze e moduli applicazione: OK'); print('Package:', pwntool.__file__)"
     Invoke-Checked $VenvPython @('-c', $VerifyCode)
 
     Write-Host ''

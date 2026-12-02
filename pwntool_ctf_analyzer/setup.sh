@@ -53,7 +53,23 @@ PYTHON_BIN="$(find_python)" || {
 }
 
 cd "$ROOT_DIR"
-printf '\n== Pwntool CTF Lab setup ==\n'
+
+# Interrompe subito se l'archivio è stato estratto in modo incompleto.
+REQUIRED_FILES=(
+  "pwntool/__init__.py" "pwntool/core.py" "pwntool/gui.py"
+  "pwntool/cli.py" "pwntool/models.py" "pyproject.toml"
+)
+for relpath in "${REQUIRED_FILES[@]}"; do
+  if [[ ! -f "${ROOT_DIR}/${relpath}" ]]; then
+    echo "ERRORE: file del progetto mancante: ${relpath}" >&2
+    echo "Estrarre nuovamente lo ZIP completo in una cartella nuova e ripetere ./setup.sh" >&2
+    exit 2
+  fi
+done
+
+# Priorità ai moduli contenuti nella cartella del progetto, non a copie omonime.
+export PYTHONPATH="${ROOT_DIR}${PYTHONPATH:+:${PYTHONPATH}}"
+printf '\n== Pwntool CTF Lab setup ==\n' 
 printf 'Directory: %s\n' "$ROOT_DIR"
 printf 'Python:    %s\n' "$($PYTHON_BIN --version 2>&1)"
 
@@ -98,6 +114,13 @@ if missing:
     print("\n".join(f"  - {item}" for item in missing), file=sys.stderr)
     raise SystemExit(1)
 print("Dipendenze runtime principali: OK")
+# Controlla anche i moduli dell'applicazione: il setup non deve dire "completato"
+# se il package è incompleto o Python sta caricando una copia diversa.
+for module in ("pwntool.core", "pwntool.gui", "pwntool.cli"):
+    importlib.import_module(module)
+import pwntool
+print(f"Package applicazione: {pwntool.__file__}")
+print("Moduli core/GUI/CLI: OK")
 try:
     importlib.import_module("angr")
     print("angr/claripy: disponibili")
@@ -121,10 +144,10 @@ EOF_INFO
 if (( LAUNCH_APP )); then
   if [[ "$LAUNCH_MODE" == "gui" ]]; then
     echo "Avvio GUI…"
-    exec "$VENV_PY" -m pwntool.gui
+    exec env PYTHONPATH="$ROOT_DIR${PYTHONPATH:+:$PYTHONPATH}" "$VENV_PY" -m pwntool.gui
   else
     echo "Avvio help CLI…"
-    exec "$VENV_PY" -m pwntool --help
+    exec env PYTHONPATH="$ROOT_DIR${PYTHONPATH:+:$PYTHONPATH}" "$VENV_PY" -m pwntool --help
   fi
 else
   echo "GUI non avviata (--no-launch). Per avviarla: ./avvia_gui.sh"

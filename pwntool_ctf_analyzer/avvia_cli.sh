@@ -7,4 +7,5 @@ if [[ ! -x "$PYTHON" ]]; then
   echo "Ambiente virtuale non trovato. Eseguire prima: ./setup.sh --no-launch" >&2
   exit 1
 fi
+export PYTHONPATH="${ROOT_DIR}${PYTHONPATH:+:${PYTHONPATH}}"
 exec "$PYTHON" -m pwntool "$@"

@@ -1,4 +1,4 @@
-# Pwntool CTF Lab — versione 1.3.1
+# Pwntool CTF Lab — versione 1.4.0
 
 Laboratorio Python per **ricognizione ELF, studio delle vulnerabilità e Binary Exploitation didattico** su challenge CTF intenzionalmente vulnerabili. CLI e GUI condividono il core; nessun servizio AI/LLM è richiesto.
 
@@ -21,6 +21,7 @@ Una confidenza del detector non è una probabilità né una prova di sfruttabili
 - Estrazione di stringhe e anteprima disassembly tramite Capstone, con mapping per x86, x86-64, ARM/Thumb, AArch64, MIPS, PowerPC, SPARC, SystemZ, m68k, RISC-V, SuperH ed eBPF. La disponibilità effettiva dipende dalla build Capstone installata.
 - Detector euristici per stack overflow, format string, ret2win, contesto ret2libc/ROP, superficie GOT, UAF e double free.
 - Knowledge base Markdown locale con contenuti base/intermedio/avanzato.
+- **Cheat Sheet integrato**: schede statiche con parole semplici, analogie visive, procedure passo-passo e glossario per studenti delle scuole medie/superiori. Include stack/heap, overflow, ret2win, ret2libc, ROP, format string, GOT/RELRO, mitigazioni, ABI, GDB e metodo di lavoro. Ricerca testuale e filtro per categoria.
 
 ### Laboratorio di exploitation incluso
 
@@ -34,6 +35,7 @@ Una confidenza del detector non è una probabilità né una prova di sfruttabili
 - **Heap UAF / double-free**: detector, schede KB e programma C dedicato per osservare gli errori con GDB/AddressSanitizer. Non viene promesso un payload heap generico perché tcache e controlli glibc dipendono da versione, binning e stato dell'allocatore.
 - **Esecuzione interattiva**: la GUI avvia lo script in un processo separato, mostra stdout/stderr e consente di inviare input. Per modalità remota è necessario inserire esplicitamente `host:porta` e confermare la titolarità/autorizzazione del servizio CTF.
 - **Editor e export**: lo script generato può essere modificato, salvato come `.py` ed eseguito dalla GUI o dalla CLI.
+- **Interfaccia rinnovata**: tema scuro ad alto contrasto, intestazione con stato dell'analisi, pannelli distinti, tab leggibili, pulsante primario evidenziato e carattere monospaziato per codice e log.
 
 I template sono punti di partenza spiegati e ispezionabili, non exploit universali. I parametri dipendenti dal protocollo del challenge (prompt, framing della leak, libc e offset) vanno verificati.
 
@@ -62,6 +64,7 @@ pwntool_ctf_analyzer/
 │   ├── __main__.py
 │   ├── cli.py
 │   ├── core.py
+│   ├── cheatsheet.py
 │   ├── detectors.py
 │   ├── disasm.py
 │   ├── gui.py
@@ -85,13 +88,22 @@ pwntool_ctf_analyzer/
 └── tests/
     ├── README.md
     ├── test_architectures.py
+    ├── test_cheatsheet.py
     ├── test_detectors.py
     ├── test_report.py
     ├── test_solver.py
     └── test_symbolic.py
 ```
 
-## 3. Installazione automatica (consigliata)
+## 3. Cheat Sheet didattico
+
+Nella GUI è disponibile la scheda **Cheat Sheet**. A sinistra si seleziona l'argomento; in alto si può cercare una parola o filtrare per categoria. A destra compare la spiegazione, organizzata per idea principale, analogia, procedura e punti di attenzione.
+
+Le schede sono contenuti statici inclusi in `pwntool/cheatsheet.py`: non usano rete, LLM o servizi esterni. Il linguaggio è volutamente semplice, ma conserva i termini tecnici indispensabili e li spiega. Gli argomenti comprendono metodo di analisi, stack/heap, stack overflow, ret2win, ret2libc, ROP, format string, GOT/RELRO, heap UAF/double free, mitigazioni, ABI, GDB e glossario.
+
+La scheda è uno strumento di supporto allo studio: gli studenti devono comunque verificare le ipotesi sulla challenge di laboratorio e distinguere gli indizi statici dalle vulnerabilità effettivamente riprodotte.
+
+## 4. Installazione automatica (consigliata)
 
 È incluso un setup che prepara l'ambiente Python, installa le dipendenze runtime e avvia la GUI al termine. Serve **Python 3.10 o superiore**.
 
@@ -164,7 +176,7 @@ Dipendenze principali:
 
 I test unitari usano mock per il profilo ELF e non richiedono un challenge compilato; verificano la sintassi dei template, i prerequisiti e la protezione degli input da sovrascrittura. Per generare exploit da file reali serve installare tutte le dipendenze.
 
-## 4. Uso CLI
+## 5. Uso CLI
 
 ### Solo analisi statica
 
@@ -327,7 +339,7 @@ Argomenti principali:
 | `--remote` | Endpoint CTF esplicito `host:porta` |
 | `--run` | Avvia lo script generato nel terminale CLI |
 
-## 5. Avvio GUI
+## 6. Avvio GUI
 
 Dopo il setup automatico: `./avvia_gui.sh` su Linux/macOS oppure `avvia_gui.bat` su Windows.
 
@@ -352,7 +364,7 @@ pwntool-gui
 
 La ricognizione e la ricerca offset sono eseguite in `QThread`; l'esecuzione dello script usa `QProcess` per mantenere reattiva la GUI. Prima di un avvio remoto viene chiesta una conferma esplicita sul target CTF.
 
-## 6. Esempi C inclusi
+## 7. Esempi C inclusi
 
 Sono inclusi quattro piccoli programmi volutamente vulnerabili: `examples/ret2win.c`, `examples/ret2libc.c`, `examples/format_string.c` e `examples/heap_lab.c`. Permettono di lavorare su controllo del return address, ret2libc/leak, format string e bug UAF/double-free.
 
@@ -370,7 +382,7 @@ python exploit.py
 
 Il programma `ret2libc.c` espone intenzionalmente `pop_rdi_ret` e `puts` per esercitare la catena leak → calcolo base libc → secondo stadio; resta necessario ricavare offset e usare la libc effettiva del processo locale. La documentazione e i comandi di compilazione sono in `examples/README.md`.
 
-## 7. Knowledge base: formato ed estensione
+## 8. Knowledge base: formato ed estensione
 
 Ogni tecnica ha un file `pwntool/knowledge/<chiave>.md`. Il testo prima della prima sezione di livello è sempre incluso; le sezioni aggiuntive si dichiarano così:
 
@@ -399,7 +411,7 @@ Per aggiungere un solver:
 4. Aggiungere test di generazione, casi di errore e fixture ELF locali.
 5. Collegare la funzione al CLI e alla GUI senza duplicare la logica.
 
-## 8. Test
+## 9. Test
 
 ```bash
 python -m unittest discover -s tests -v
@@ -408,7 +420,7 @@ python -m compileall -q pwntool tests
 
 Per i test con challenge reali, compilare gli esempi C con GCC e seguire `examples/README.md`; `ret2libc` richiede inoltre una libc compatibile e la disponibilità di core dump per la ricerca offset.
 
-## 9. Limiti tecnici attuali
+## 10. Limiti tecnici attuali
 
 - Parsing primario ELF; PE, Mach-O, firmware raw e formati proprietari non sono implementati. Non esiste un supporto letteralmente universale per ogni ISA: il catalogo riconosce le principali famiglie ELF e molte machine rare, mentre solo un sottoinsieme ha decoder Capstone configurati.
 - Il template ret2win multi-architettura è disponibile per x86, x86-64, ARM, AArch64, MIPS, PowerPC, PowerPC64, SPARC/V9, SystemZ, m68k, RISC-V e SuperH. È un harness di input locale con packing corretto per word size/endianess, non un solver ABI: offset e slot PC/LR/RA/PR vanno verificati manualmente. eBPF non è trattato come processo userland e LoongArch/altre machine rare sono riconosciute senza template ret2win.
@@ -426,3 +438,22 @@ Per i test con challenge reali, compilare gli esempi C con GCC e seguire `exampl
 - Il comportamento di `LD_PRELOAD`, loader, ASLR, core dump e mitigazioni dipende dal sistema operativo e dall'ambiente di laboratorio.
 
 **Buona pratica:** utilizzare VM o container usa-e-getta, conservare il binario originale, verificare offset e registri con GDB/pwndbg, annotare le assunzioni e collegarsi solo a servizi CTF per cui si dispone di autorizzazione.
+
+
+## Risoluzione problemi: `No module named 'pwntool.core'`
+
+Il setup 1.4.0 controlla anche che i moduli interni `pwntool.core`, `pwntool.gui` e `pwntool.cli` siano importabili prima di avviare la GUI. Verifica inoltre che `pwntool/core.py` sia presente nella cartella estratta. Se compare questo errore con una versione precedente:
+
+```bash
+cd /percorso/pwntool_ctf_analyzer
+ls -l pwntool/core.py
+.venv/bin/python -c "import sys; sys.path.insert(0, '.'); import pwntool.core; print(pwntool.core.__file__)"
+```
+
+Se il file manca, estrarre nuovamente l'archivio ZIP 1.4.0 in una cartella nuova (non sovrapporlo a una vecchia estrazione). Se il file è presente ma l'import fallisce, reinstallare il progetto nell'ambiente virtuale:
+
+```bash
+.venv/bin/python -m pip install --no-deps --force-reinstall -e .
+PYTHONPATH="$PWD" .venv/bin/python -c "import pwntool.core; print('CORE OK:', pwntool.core.__file__)"
+./avvia_gui.sh
+```

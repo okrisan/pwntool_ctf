@@ -13,10 +13,11 @@ from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout,
     QLabel, QLineEdit, QListWidget, QMainWindow, QMessageBox, QPushButton,
     QPlainTextEdit, QSplitter, QTabWidget, QTableWidget, QTableWidgetItem,
-    QVBoxLayout, QWidget,
+    QVBoxLayout, QWidget, QFrame, QTextBrowser, QListWidgetItem,
 )
 
 from .core import analyze
+from .cheatsheet import get_cheatsheet_entries
 from .knowledge import get_knowledge
 from .models import AnalysisResult
 from .report import ensure_output_not_source, render_markdown, save_markdown
@@ -30,6 +31,69 @@ from .solver import (
     save_exploit_script,
 )
 from .templates import build_validation_worksheet
+
+
+APP_STYLESHEET = r"""
+QMainWindow, QWidget#appRoot { background: #0b1220; }
+QWidget {
+    color: #e7eef8;
+    font-family: "Inter", "Segoe UI", "Noto Sans", sans-serif;
+    font-size: 10pt;
+}
+QFrame#topHeader {
+    background: #101c2e; border: 1px solid #263750; border-radius: 14px;
+}
+QFrame#inputCard, QFrame#detectorPanel, QFrame#logPanel, QFrame#cheatHeader {
+    background: #111d30; border: 1px solid #263750; border-radius: 12px;
+}
+QLabel#appEyebrow { color: #65d6c3; font-size: 9pt; font-weight: 700; letter-spacing: 1px; }
+QLabel#appTitle { color: #f3f7fc; font-size: 19pt; font-weight: 750; }
+QLabel#appSubtitle { color: #a7b6ca; font-size: 9pt; }
+QLabel#panelTitle { color: #f3f7fc; font-size: 11pt; font-weight: 700; }
+QLabel#statusLabel { color: #9ee6d7; background: #12362f; border: 1px solid #236457; border-radius: 10px; padding: 6px 11px; font-weight: 650; }
+QLabel { background: transparent; }
+QLineEdit, QComboBox, QPlainTextEdit, QTextBrowser, QListWidget, QTableWidget {
+    background: #0c1728; color: #e7eef8; border: 1px solid #2a3b54;
+    border-radius: 8px; padding: 7px; selection-background-color: #245a83;
+    selection-color: #ffffff;
+}
+QLineEdit:focus, QComboBox:focus, QPlainTextEdit:focus, QTextBrowser:focus, QListWidget:focus {
+    border: 1px solid #42b8d5;
+}
+QLineEdit::placeholder { color: #74869e; }
+QComboBox::drop-down { border: 0; width: 24px; }
+QComboBox QAbstractItemView { background: #122037; color: #e7eef8; selection-background-color: #245a83; border: 1px solid #2a3b54; }
+QPushButton {
+    background: #1b2b42; color: #eaf2fb; border: 1px solid #344964;
+    border-radius: 8px; padding: 8px 13px; font-weight: 600;
+}
+QPushButton:hover { background: #263d5b; border-color: #4a789b; }
+QPushButton:pressed { background: #14243a; }
+QPushButton:disabled { color: #6f8097; background: #172235; border-color: #26344a; }
+QPushButton#primaryButton { background: #146b85; border: 1px solid #258ba6; color: white; font-weight: 750; padding: 9px 18px; }
+QPushButton#primaryButton:hover { background: #17829e; }
+QPushButton#secondaryButton { background: #173c3b; border: 1px solid #28665f; }
+QTabWidget::pane { background: #0e1929; border: 1px solid #263750; border-radius: 10px; top: -1px; }
+QTabBar::tab {
+    background: #142238; color: #9eafc4; border: 1px solid #263750;
+    padding: 9px 15px; margin-right: 4px; border-top-left-radius: 8px; border-top-right-radius: 8px;
+}
+QTabBar::tab:selected { background: #203954; color: #ffffff; border-bottom: 3px solid #43c4d8; }
+QTabBar::tab:hover:!selected { background: #1a2e49; color: #e7eef8; }
+QListWidget::item { padding: 8px 7px; border-radius: 6px; margin: 2px 0; }
+QListWidget::item:selected { background: #1d4564; color: #ffffff; }
+QListWidget::item:hover:!selected { background: #162a43; }
+QHeaderView::section { background: #17283e; color: #c9d7e8; border: 0; border-bottom: 1px solid #2a3b54; padding: 8px; font-weight: 700; }
+QTableWidget { gridline-color: #263750; alternate-background-color: #111f33; }
+QSplitter::handle { background: #263750; width: 4px; height: 4px; }
+QSplitter::handle:hover { background: #43c4d8; }
+QScrollBar:vertical { background: #0b1423; width: 12px; margin: 2px; }
+QScrollBar::handle:vertical { background: #344a64; min-height: 28px; border-radius: 5px; }
+QScrollBar::handle:vertical:hover { background: #4d6d8e; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QScrollBar:horizontal { background: #0b1423; height: 12px; margin: 2px; }
+QScrollBar::handle:horizontal { background: #344a64; min-width: 28px; border-radius: 5px; }
+"""
 
 
 class DropLineEdit(QLineEdit):
@@ -156,7 +220,9 @@ class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("Pwntool CTF Lab — Binary Exploitation didattico")
-        self.resize(1450, 950)
+        self.resize(1500, 980)
+        self.setMinimumSize(1120, 760)
+        self.setStyleSheet(APP_STYLESHEET)
         self.result: AnalysisResult | None = None
         self.analysis_thread: QThread | None = None
         self.analysis_worker: AnalysisWorker | None = None
@@ -171,16 +237,49 @@ class MainWindow(QMainWindow):
 
     def _build_ui(self) -> None:
         central = QWidget()
+        central.setObjectName("appRoot")
         root = QVBoxLayout(central)
+        root.setContentsMargins(18, 16, 18, 14)
+        root.setSpacing(12)
 
+        # Intestazione: rende subito riconoscibile l'applicazione e il suo stato.
+        header = QFrame()
+        header.setObjectName("topHeader")
+        header_layout = QHBoxLayout(header)
+        header_layout.setContentsMargins(18, 14, 18, 14)
+        title_column = QVBoxLayout()
+        eyebrow = QLabel("LABORATORIO DIDATTICO • ELF • BINARY EXPLOITATION")
+        eyebrow.setObjectName("appEyebrow")
+        title = QLabel("Pwntool CTF Lab")
+        title.setObjectName("appTitle")
+        subtitle = QLabel("Analizza, comprendi e verifica le challenge in un ambiente di laboratorio autorizzato.")
+        subtitle.setObjectName("appSubtitle")
+        title_column.addWidget(eyebrow)
+        title_column.addWidget(title)
+        title_column.addWidget(subtitle)
+        header_layout.addLayout(title_column, 1)
+        self.status_label = QLabel("In attesa di una challenge")
+        self.status_label.setObjectName("statusLabel")
+        self.status_label.setAlignment(Qt.AlignCenter)
+        header_layout.addWidget(self.status_label, 0, Qt.AlignVCenter)
+        root.addWidget(header)
+
+        # Scheda file e azioni principali.
+        input_card = QFrame()
+        input_card.setObjectName("inputCard")
+        input_layout = QVBoxLayout(input_card)
+        input_layout.setContentsMargins(16, 12, 16, 14)
+        input_layout.setSpacing(10)
         file_form = QFormLayout()
+        file_form.setHorizontalSpacing(14)
+        file_form.setVerticalSpacing(9)
         binary_row = QHBoxLayout()
         self.binary_edit = DropLineEdit("Percorso binario ELF (oppure trascina il file qui)")
         binary_button = QPushButton("Sfoglia…")
         binary_button.clicked.connect(self._choose_binary)
         binary_row.addWidget(self.binary_edit, 1)
         binary_row.addWidget(binary_button)
-        file_form.addRow("Binario:", binary_row)
+        file_form.addRow("Binario", binary_row)
 
         libc_row = QHBoxLayout()
         self.libc_edit = DropLineEdit("Libc opzionale/esatta del laboratorio")
@@ -188,15 +287,17 @@ class MainWindow(QMainWindow):
         libc_button.clicked.connect(self._choose_libc)
         libc_row.addWidget(self.libc_edit, 1)
         libc_row.addWidget(libc_button)
-        file_form.addRow("Libc:", libc_row)
+        file_form.addRow("Libc", libc_row)
 
         self.level_combo = QComboBox()
         self.level_combo.addItems(["base", "intermedio", "avanzato"])
-        file_form.addRow("Livello KB:", self.level_combo)
-        root.addLayout(file_form)
+        self.level_combo.setCurrentText("base")
+        file_form.addRow("Livello spiegazioni", self.level_combo)
+        input_layout.addLayout(file_form)
 
         actions = QHBoxLayout()
-        self.analyze_button = QPushButton("Analizza")
+        self.analyze_button = QPushButton("Analizza challenge")
+        self.analyze_button.setObjectName("primaryButton")
         self.analyze_button.clicked.connect(self._start_analysis)
         self.save_button = QPushButton("Salva report Markdown…")
         self.save_button.clicked.connect(self._save_report)
@@ -208,18 +309,39 @@ class MainWindow(QMainWindow):
         actions.addWidget(self.save_button)
         actions.addWidget(self.worksheet_button)
         actions.addStretch(1)
-        root.addLayout(actions)
+        input_layout.addLayout(actions)
+        root.addWidget(input_card)
 
         split = QSplitter(Qt.Horizontal)
+        split.setChildrenCollapsible(False)
+        detector_panel = QFrame()
+        detector_panel.setObjectName("detectorPanel")
+        detector_layout = QVBoxLayout(detector_panel)
+        detector_layout.setContentsMargins(12, 12, 12, 12)
+        detector_heading = QLabel("Risultati detector")
+        detector_heading.setObjectName("panelTitle")
+        detector_hint = QLabel("Seleziona un indizio per leggerne la spiegazione.")
+        detector_hint.setObjectName("appSubtitle")
+        detector_hint.setWordWrap(True)
         self.detector_list = QListWidget()
+        self.detector_list.setMinimumWidth(245)
         self.detector_list.currentRowChanged.connect(self._show_finding)
-        split.addWidget(self.detector_list)
+        detector_layout.addWidget(detector_heading)
+        detector_layout.addWidget(detector_hint)
+        detector_layout.addWidget(self.detector_list, 1)
+        split.addWidget(detector_panel)
 
         self.tabs = QTabWidget()
+        self.tabs.setDocumentMode(True)
+        self.tabs.setMovable(False)
         self.recon_table = QTableWidget(0, 2)
         self.recon_table.setHorizontalHeaderLabels(["Voce", "Valore"])
         self.recon_table.horizontalHeader().setStretchLastSection(True)
+        self.recon_table.setAlternatingRowColors(True)
+        self.recon_table.setEditTriggers(QTableWidget.NoEditTriggers)
         self.tabs.addTab(self.recon_table, "Ricognizione")
+
+        self._build_cheatsheet_tab()
 
         self.kb_view = QPlainTextEdit()
         self.kb_view.setReadOnly(True)
@@ -233,6 +355,7 @@ class MainWindow(QMainWindow):
         self.disasm_view = QPlainTextEdit()
         self.disasm_view.setReadOnly(True)
         self.disasm_view.setLineWrapMode(QPlainTextEdit.NoWrap)
+        self.disasm_view.setFont(QFont("DejaVu Sans Mono", 9))
         self.tabs.addTab(self.disasm_view, "Disassembly")
 
         self.report_view = QPlainTextEdit()
@@ -248,15 +371,126 @@ class MainWindow(QMainWindow):
         split.addWidget(self.tabs)
         split.setStretchFactor(0, 1)
         split.setStretchFactor(1, 5)
+        split.setSizes([280, 1160])
         root.addWidget(split, 1)
 
-        root.addWidget(QLabel("Log workflow"))
+        log_panel = QFrame()
+        log_panel.setObjectName("logPanel")
+        log_layout = QVBoxLayout(log_panel)
+        log_layout.setContentsMargins(12, 8, 12, 10)
+        log_title = QLabel("Registro attività")
+        log_title.setObjectName("panelTitle")
         self.log_view = QPlainTextEdit()
         self.log_view.setReadOnly(True)
         self.log_view.setMaximumBlockCount(1500)
-        self.log_view.setMaximumHeight(120)
-        root.addWidget(self.log_view)
+        self.log_view.setMaximumHeight(82)
+        self.log_view.setPlaceholderText("Qui compariranno i passaggi dell'analisi e le eventuali avvertenze…")
+        self.log_view.setFont(QFont("DejaVu Sans Mono", 9))
+        log_layout.addWidget(log_title)
+        log_layout.addWidget(self.log_view)
+        root.addWidget(log_panel)
         self.setCentralWidget(central)
+
+    def _build_cheatsheet_tab(self) -> None:
+        """Crea il cheat sheet consultabile, con linguaggio adatto a studenti."""
+        tab = QWidget()
+        layout = QVBoxLayout(tab)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(10)
+
+        intro = QFrame()
+        intro.setObjectName("cheatHeader")
+        intro_layout = QVBoxLayout(intro)
+        intro_layout.setContentsMargins(14, 10, 14, 10)
+        title = QLabel("Cheat Sheet — Binary Exploitation senza gergo inutile")
+        title.setObjectName("panelTitle")
+        subtitle = QLabel(
+            "Spiegazioni brevi, esempi visivi e procedure da seguire in una challenge CTF. "
+            "Parti dalle basi e apri un argomento alla volta."
+        )
+        subtitle.setObjectName("appSubtitle")
+        subtitle.setWordWrap(True)
+        intro_layout.addWidget(title)
+        intro_layout.addWidget(subtitle)
+        layout.addWidget(intro)
+
+        filters = QHBoxLayout()
+        self.cheat_search = QLineEdit()
+        self.cheat_search.setPlaceholderText("Cerca un argomento, una parola o una tecnica…")
+        self.cheat_search.textChanged.connect(lambda _text: self._filter_cheatsheet())
+        self.cheat_category_combo = QComboBox()
+        self.cheat_category_combo.addItem("Tutte le categorie", "*")
+        entries = get_cheatsheet_entries()
+        self._cheatsheet_entries = entries
+        for category in sorted({entry["category"] for entry in entries}):
+            self.cheat_category_combo.addItem(category, category)
+        self.cheat_category_combo.currentIndexChanged.connect(lambda _index: self._filter_cheatsheet())
+        filters.addWidget(self.cheat_search, 1)
+        filters.addWidget(self.cheat_category_combo)
+        layout.addLayout(filters)
+
+        sheet_split = QSplitter(Qt.Horizontal)
+        sheet_split.setChildrenCollapsible(False)
+        self.cheat_list = QListWidget()
+        self.cheat_list.setMinimumWidth(240)
+        self.cheat_list.currentRowChanged.connect(self._show_cheatsheet_entry)
+        self.cheat_view = QTextBrowser()
+        self.cheat_view.setOpenExternalLinks(False)
+        self.cheat_view.setOpenLinks(False)
+        self.cheat_view.setMarkdown(
+            "# Benvenuto nel Cheat Sheet\n\n"
+            "Scegli un argomento nell'elenco a sinistra. Le schede sono statiche e pensate "
+            "per accompagnare lo studio, non per sostituire la verifica pratica."
+        )
+        sheet_split.addWidget(self.cheat_list)
+        sheet_split.addWidget(self.cheat_view)
+        sheet_split.setStretchFactor(0, 1)
+        sheet_split.setStretchFactor(1, 3)
+        sheet_split.setSizes([300, 850])
+        layout.addWidget(sheet_split, 1)
+
+        footer = QLabel(
+            "Suggerimento: leggi la procedura, poi ripeti i passaggi su una challenge locale. "
+            "Un indizio statico non equivale a una vulnerabilità verificata."
+        )
+        footer.setObjectName("appSubtitle")
+        footer.setWordWrap(True)
+        layout.addWidget(footer)
+        self.tabs.addTab(tab, "Cheat Sheet")
+        self._filter_cheatsheet()
+
+    def _filter_cheatsheet(self) -> None:
+        """Filtra le schede per testo e categoria, senza modificare i contenuti."""
+        if not hasattr(self, "cheat_list"):
+            return
+        query = self.cheat_search.text().strip().casefold()
+        category = self.cheat_category_combo.currentData()
+        self.cheat_list.clear()
+        for index, entry in enumerate(self._cheatsheet_entries):
+            searchable = f"{entry['title']} {entry['category']} {entry['content']}".casefold()
+            if category not in (None, "*") and entry["category"] != category:
+                continue
+            if query and query not in searchable:
+                continue
+            item = QListWidgetItem(entry["title"])
+            item.setData(Qt.UserRole, index)
+            self.cheat_list.addItem(item)
+        if self.cheat_list.count():
+            self.cheat_list.setCurrentRow(0)
+        else:
+            self.cheat_view.setMarkdown("# Nessun risultato\n\nProva un'altra parola o seleziona tutte le categorie.")
+
+    def _show_cheatsheet_entry(self, row: int) -> None:
+        if row < 0:
+            return
+        item = self.cheat_list.item(row)
+        if item is None:
+            return
+        index = item.data(Qt.UserRole)
+        if not isinstance(index, int) or not 0 <= index < len(self._cheatsheet_entries):
+            return
+        entry = self._cheatsheet_entries[index]
+        self.cheat_view.setMarkdown(entry["content"])
 
     def _build_exploit_tab(self) -> None:
         tab = QWidget()
@@ -311,6 +545,7 @@ class MainWindow(QMainWindow):
         self.find_offset_button = QPushButton("Trova offset (solo locale)")
         self.find_offset_button.clicked.connect(self._find_offset)
         self.generate_button = QPushButton("Genera script")
+        self.generate_button.setObjectName("secondaryButton")
         self.generate_button.clicked.connect(self._generate_exploit)
         self.symbolic_button = QPushButton("Angr: cerca input per simbolo")
         self.symbolic_button.clicked.connect(self._find_symbolic_input)
@@ -331,6 +566,7 @@ class MainWindow(QMainWindow):
         self.exploit_editor = QPlainTextEdit()
         self.exploit_editor.setPlaceholderText("Lo script pwntools generato apparirà qui. Puoi modificarlo prima di eseguirlo.")
         self.exploit_editor.setLineWrapMode(QPlainTextEdit.NoWrap)
+        self.exploit_editor.setFont(QFont("DejaVu Sans Mono", 10))
         CodeHighlighter(self.exploit_editor.document())
         layout.addWidget(QLabel("Editor exploit pwntools"))
         layout.addWidget(self.exploit_editor, 3)
@@ -364,6 +600,7 @@ class MainWindow(QMainWindow):
         self.terminal_view.setReadOnly(True)
         self.terminal_view.setMaximumBlockCount(4000)
         self.terminal_view.setLineWrapMode(QPlainTextEdit.NoWrap)
+        self.terminal_view.setFont(QFont("DejaVu Sans Mono", 9))
         layout.addWidget(self.terminal_view, 2)
         input_row = QHBoxLayout()
         self.terminal_input = QLineEdit()
@@ -403,6 +640,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Dato mancante", "Seleziona un binario ELF da analizzare.")
             return
         self.analyze_button.setEnabled(False)
+        self.status_label.setText("Analisi in corso…")
         self.save_button.setEnabled(False)
         self.worksheet_button.setEnabled(False)
         self.detector_list.clear()
@@ -473,11 +711,13 @@ class MainWindow(QMainWindow):
         if result.findings:
             self.detector_list.setCurrentRow(0)
         self._log("Ricognizione completata; seleziona un detector o apri Exploit Lab.")
+        self.status_label.setText("Analisi completata")
         self.analyze_button.setEnabled(True)
 
     @Slot(str)
     def _analysis_failed(self, message: str) -> None:
         self._log(f"ERRORE: {message}")
+        self.status_label.setText("Analisi non riuscita")
         QMessageBox.critical(self, "Analisi non riuscita", message)
         self.analyze_button.setEnabled(True)
 
