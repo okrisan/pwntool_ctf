@@ -7,4 +7,6 @@ dist/
 
 # Core dump di challenge locali
 core
+core.*
+!pwntool/core.py
 *.core

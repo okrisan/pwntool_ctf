@@ -10,7 +10,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QProcess, QThread, Signal, Slot, Qt
 from PySide6.QtGui import QColor, QFont, QSyntaxHighlighter, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout,
+    QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout,
     QLabel, QLineEdit, QListWidget, QMainWindow, QMessageBox, QPushButton,
     QPlainTextEdit, QSplitter, QTabWidget, QTableWidget, QTableWidgetItem,
     QVBoxLayout, QWidget, QFrame, QTextBrowser, QListWidgetItem,
@@ -288,6 +288,11 @@ class MainWindow(QMainWindow):
         title_column.addWidget(title)
         title_column.addWidget(subtitle)
         header_layout.addLayout(title_column, 1)
+        self.open_cheatsheet_button = QPushButton("Apri Cheat Sheet")
+        self.open_cheatsheet_button.setObjectName("secondaryButton")
+        self.open_cheatsheet_button.setMinimumHeight(40)
+        self.open_cheatsheet_button.clicked.connect(self._open_cheatsheet_window)
+        header_layout.addWidget(self.open_cheatsheet_button, 0, Qt.AlignVCenter)
         self.status_label = QLabel("In attesa di una challenge")
         self.status_label.setObjectName("statusLabel")
         self.status_label.setAlignment(Qt.AlignCenter)
@@ -372,7 +377,7 @@ class MainWindow(QMainWindow):
         self.recon_table.setEditTriggers(QTableWidget.NoEditTriggers)
         self.tabs.addTab(self.recon_table, "Ricognizione")
 
-        self._build_cheatsheet_tab()
+        self._build_cheatsheet_window()
 
         self.kb_view = QPlainTextEdit()
         self.kb_view.setReadOnly(True)
@@ -422,34 +427,82 @@ class MainWindow(QMainWindow):
         root.addWidget(log_panel)
         self.setCentralWidget(central)
 
-    def _build_cheatsheet_tab(self) -> None:
-        """Crea il manuale operativo con azioni reali e comandi copiabili."""
-        tab = QWidget()
-        layout = QVBoxLayout(tab)
-        layout.setContentsMargins(12, 12, 12, 12)
-        layout.setSpacing(10)
+    def _build_cheatsheet_window(self) -> None:
+        """Crea il Cheat Sheet in una finestra indipendente e ridimensionabile.
 
+        I widget restano riferiti a MainWindow perché le azioni didattiche
+        richiamano gli stessi worker e lo stesso core dell'applicazione.
+        """
+        dialog = QDialog(self, Qt.Window)
+        dialog.setObjectName("cheatRoot")
+        dialog.setWindowTitle("Pwntool CTF Lab — Cheat Sheet e laboratori guidati")
+        dialog.setModal(False)
+        dialog.setWindowModality(Qt.NonModal)
+        dialog.resize(1480, 900)
+        dialog.setMinimumSize(1120, 700)
+        dialog.setStyleSheet(APP_STYLESHEET + r"""
+            QDialog#cheatRoot { background: #0b1220; }
+            QTextBrowser#cheatContent {
+                background: #0c1728;
+                border: 1px solid #2a3b54;
+                border-radius: 10px;
+                padding: 12px;
+                font-size: 11pt;
+            }
+            QListWidget#cheatTopics, QListWidget#cheatSteps {
+                font-size: 10.5pt;
+            }
+            QLabel#cheatSectionTitle {
+                color: #f3f7fc;
+                font-size: 12pt;
+                font-weight: 750;
+            }
+            QFrame#cheatCard {
+                background: #111d30;
+                border: 1px solid #263750;
+                border-radius: 12px;
+            }
+        """)
+        self.cheatsheet_dialog = dialog
+
+        outer = QVBoxLayout(dialog)
+        outer.setContentsMargins(18, 16, 18, 16)
+        outer.setSpacing(12)
+
+        # Header della finestra didattica.
         intro = QFrame()
-        intro.setObjectName("cheatHeader")
-        intro_layout = QVBoxLayout(intro)
-        intro_layout.setContentsMargins(14, 10, 14, 10)
-        title = QLabel("Cheat Sheet — teoria, comandi e laboratorio guidato")
-        title.setObjectName("panelTitle")
+        intro.setObjectName("topHeader")
+        intro_layout = QHBoxLayout(intro)
+        intro_layout.setContentsMargins(18, 14, 18, 14)
+        intro_text = QVBoxLayout()
+        eyebrow = QLabel("GUIDA DIDATTICA • DAL CONCETTO ALLA PRATICA")
+        eyebrow.setObjectName("appEyebrow")
+        title = QLabel("Cheat Sheet — Binary Exploitation")
+        title.setObjectName("appTitle")
         subtitle = QLabel(
-            "Ogni argomento contiene una spiegazione semplice, una procedura a passi e comandi copiabili. "
-            "Le azioni automatiche usano il core o strumenti locali in allowlist; i passaggi manuali sono indicati chiaramente."
+            "Scegli una tecnica, studia la spiegazione e segui i passaggi. "
+            "Le azioni automatiche sono collegate al laboratorio principale."
         )
         subtitle.setObjectName("appSubtitle")
         subtitle.setWordWrap(True)
-        intro_layout.addWidget(title)
-        intro_layout.addWidget(subtitle)
-        layout.addWidget(intro)
+        intro_text.addWidget(eyebrow)
+        intro_text.addWidget(title)
+        intro_text.addWidget(subtitle)
+        intro_layout.addLayout(intro_text, 1)
+        close_button = QPushButton("Chiudi")
+        close_button.clicked.connect(dialog.hide)
+        intro_layout.addWidget(close_button, 0, Qt.AlignTop)
+        outer.addWidget(intro)
 
+        # Ricerca e filtro sono separati dal contenuto per lasciare più spazio.
         filters = QHBoxLayout()
         self.cheat_search = QLineEdit()
-        self.cheat_search.setPlaceholderText("Cerca un argomento, una parola o una tecnica…")
+        self.cheat_search.setMinimumHeight(40)
+        self.cheat_search.setPlaceholderText("Cerca una tecnica, una parola o un comando…")
         self.cheat_search.textChanged.connect(lambda _text: self._filter_cheatsheet())
         self.cheat_category_combo = QComboBox()
+        self.cheat_category_combo.setMinimumHeight(40)
+        self.cheat_category_combo.setMinimumWidth(230)
         self.cheat_category_combo.addItem("Tutte le categorie", "*")
         self._cheatsheet_entries = get_cheatsheet_entries()
         for category in sorted({str(entry["category"]) for entry in self._cheatsheet_entries}):
@@ -457,53 +510,89 @@ class MainWindow(QMainWindow):
         self.cheat_category_combo.currentIndexChanged.connect(lambda _index: self._filter_cheatsheet())
         filters.addWidget(self.cheat_search, 1)
         filters.addWidget(self.cheat_category_combo)
-        layout.addLayout(filters)
+        outer.addLayout(filters)
 
-        sheet_split = QSplitter(Qt.Horizontal)
-        sheet_split.setChildrenCollapsible(False)
+        # Colonna sinistra: elenco degli argomenti.
+        content_split = QSplitter(Qt.Horizontal)
+        content_split.setChildrenCollapsible(False)
+        topic_panel = QFrame()
+        topic_panel.setObjectName("cheatCard")
+        topic_layout = QVBoxLayout(topic_panel)
+        topic_layout.setContentsMargins(12, 12, 12, 12)
+        topic_layout.setSpacing(8)
+        topic_title = QLabel("ARGOMENTI")
+        topic_title.setObjectName("cheatSectionTitle")
+        topic_hint = QLabel("Seleziona una scheda per iniziare.")
+        topic_hint.setObjectName("appSubtitle")
+        topic_hint.setWordWrap(True)
         self.cheat_list = QListWidget()
+        self.cheat_list.setObjectName("cheatTopics")
         self.cheat_list.setMinimumWidth(220)
         self.cheat_list.currentRowChanged.connect(self._show_cheatsheet_entry)
-        sheet_split.addWidget(self.cheat_list)
+        topic_layout.addWidget(topic_title)
+        topic_layout.addWidget(topic_hint)
+        topic_layout.addWidget(self.cheat_list, 1)
+        content_split.addWidget(topic_panel)
 
-        detail_pane = QWidget()
-        detail_layout = QVBoxLayout(detail_pane)
-        detail_layout.setContentsMargins(0, 0, 0, 0)
-        detail_layout.setSpacing(8)
+        # Colonna destra: teoria sopra, procedura e output sotto.
+        detail_split = QSplitter(Qt.Vertical)
+        detail_split.setChildrenCollapsible(False)
+
+        theory_card = QFrame()
+        theory_card.setObjectName("cheatCard")
+        theory_layout = QVBoxLayout(theory_card)
+        theory_layout.setContentsMargins(12, 10, 12, 12)
+        theory_layout.setSpacing(7)
+        theory_title = QLabel("SPIEGAZIONE")
+        theory_title.setObjectName("cheatSectionTitle")
         self.cheat_view = QTextBrowser()
+        self.cheat_view.setObjectName("cheatContent")
         self.cheat_view.setOpenExternalLinks(False)
         self.cheat_view.setOpenLinks(False)
         self.cheat_view.setMarkdown(
             "# Benvenuto nel Cheat Sheet\n\n"
-            "Scegli un argomento. Nella parte inferiore troverai la procedura pratica, "
-            "il livello di automazione e i comandi relativi."
+            "Scegli un argomento dall'elenco. Qui troverai la spiegazione, "
+            "gli esempi e i concetti fondamentali."
         )
-        detail_layout.addWidget(self.cheat_view, 3)
+        theory_layout.addWidget(theory_title)
+        theory_layout.addWidget(self.cheat_view, 1)
+        detail_split.addWidget(theory_card)
 
-        workflow = QFrame()
-        workflow.setObjectName("cheatHeader")
-        workflow_layout = QVBoxLayout(workflow)
-        workflow_layout.setContentsMargins(12, 10, 12, 10)
-        workflow_layout.setSpacing(7)
-        workflow_title = QLabel("Procedura operativa")
-        workflow_title.setObjectName("panelTitle")
+        workflow_card = QFrame()
+        workflow_card.setObjectName("cheatCard")
+        workflow_layout = QVBoxLayout(workflow_card)
+        workflow_layout.setContentsMargins(12, 10, 12, 12)
+        workflow_layout.setSpacing(8)
+        workflow_header = QHBoxLayout()
+        workflow_title = QLabel("PROCEDURA OPERATIVA")
+        workflow_title.setObjectName("cheatSectionTitle")
+        self.cheat_progress_label = QLabel("Passaggi completati: 0/0")
+        self.cheat_progress_label.setObjectName("statusLabel")
+        workflow_header.addWidget(workflow_title)
+        workflow_header.addStretch(1)
+        workflow_header.addWidget(self.cheat_progress_label)
+        workflow_layout.addLayout(workflow_header)
         workflow_hint = QLabel(
-            "Seleziona un passaggio. Automatico = lo esegue il core; guidato = avvia uno strumento o apre il laboratorio; manuale = da svolgere e verificare personalmente."
+            "Automatico: il programma esegue il passaggio. Guidato: avvia uno strumento "
+            "o apre un laboratorio. Manuale: segui le istruzioni e registra il completamento."
         )
         workflow_hint.setObjectName("appSubtitle")
         workflow_hint.setWordWrap(True)
-        workflow_layout.addWidget(workflow_title)
         workflow_layout.addWidget(workflow_hint)
 
-        steps_row = QHBoxLayout()
+        steps_split = QSplitter(Qt.Horizontal)
+        steps_split.setChildrenCollapsible(False)
         self.cheat_steps = QListWidget()
-        self.cheat_steps.setMinimumWidth(260)
+        self.cheat_steps.setObjectName("cheatSteps")
+        self.cheat_steps.setMinimumWidth(220)
         self.cheat_steps.setMaximumWidth(360)
-        self.cheat_steps.setMaximumHeight(150)
         self.cheat_steps.currentRowChanged.connect(self._show_cheatsheet_step)
-        steps_row.addWidget(self.cheat_steps, 2)
+        steps_split.addWidget(self.cheat_steps)
 
-        step_detail_layout = QVBoxLayout()
+        step_detail = QWidget()
+        step_detail_layout = QVBoxLayout(step_detail)
+        step_detail_layout.setContentsMargins(4, 0, 4, 0)
+        step_detail_layout.setSpacing(7)
         self.cheat_step_mode = QLabel("Seleziona un passaggio")
         self.cheat_step_mode.setObjectName("statusLabel")
         self.cheat_step_mode.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
@@ -511,18 +600,15 @@ class MainWindow(QMainWindow):
             "Qui comparirà cosa fare, perché serve e quali controlli eseguire."
         )
         self.cheat_step_description.setWordWrap(True)
+        self.cheat_step_description.setMinimumHeight(48)
+        command_title = QLabel("COMANDO / AZIONE")
+        command_title.setObjectName("appSubtitle")
         self.cheat_step_command = QPlainTextEdit()
         self.cheat_step_command.setReadOnly(True)
-        self.cheat_step_command.setMaximumHeight(66)
+        self.cheat_step_command.setMinimumHeight(76)
+        self.cheat_step_command.setMaximumHeight(124)
         self.cheat_step_command.setFont(QFont("DejaVu Sans Mono", 9))
         self.cheat_step_command.setPlaceholderText("Il comando o l'azione del passaggio apparirà qui…")
-        step_detail_layout.addWidget(self.cheat_step_mode)
-        step_detail_layout.addWidget(self.cheat_step_description, 1)
-        step_detail_layout.addWidget(QLabel("Comando / azione"))
-        step_detail_layout.addWidget(self.cheat_step_command)
-        self.cheat_progress_label = QLabel("Completati: 0/0")
-        self.cheat_progress_label.setObjectName("appSubtitle")
-        step_detail_layout.addWidget(self.cheat_progress_label)
         step_buttons = QHBoxLayout()
         self.cheat_copy_button = QPushButton("Copia comando")
         self.cheat_copy_button.clicked.connect(self._copy_cheat_command)
@@ -537,37 +623,59 @@ class MainWindow(QMainWindow):
         step_buttons.addWidget(self.cheat_copy_button)
         step_buttons.addWidget(self.cheat_complete_button)
         step_buttons.addWidget(self.cheat_run_button)
-        step_detail_layout.addLayout(step_buttons)
-        steps_row.addLayout(step_detail_layout, 3)
-        workflow_layout.addLayout(steps_row)
-
+        step_buttons.addStretch(1)
+        output_title = QLabel("OUTPUT DEL PASSAGGIO")
+        output_title.setObjectName("appSubtitle")
         self.cheat_output = QPlainTextEdit()
         self.cheat_output.setReadOnly(True)
         self.cheat_output.setMaximumBlockCount(2500)
-        self.cheat_output.setMaximumHeight(135)
+        self.cheat_output.setMinimumHeight(100)
         self.cheat_output.setFont(QFont("DejaVu Sans Mono", 9))
         self.cheat_output.setPlaceholderText(
-            "Output dei comandi locali e messaggi delle azioni appariranno qui. I comandi statici non avviano il binario."
+            "Qui appariranno l'output dei comandi locali e i messaggi delle azioni."
         )
-        workflow_layout.addWidget(QLabel("Output del passaggio"))
-        workflow_layout.addWidget(self.cheat_output)
-        detail_layout.addWidget(workflow, 2)
+        step_detail_layout.addWidget(self.cheat_step_mode)
+        step_detail_layout.addWidget(self.cheat_step_description)
+        step_detail_layout.addWidget(command_title)
+        step_detail_layout.addWidget(self.cheat_step_command)
+        step_detail_layout.addLayout(step_buttons)
+        step_detail_layout.addWidget(output_title)
+        step_detail_layout.addWidget(self.cheat_output, 1)
+        steps_split.addWidget(step_detail)
+        steps_split.setStretchFactor(0, 1)
+        steps_split.setStretchFactor(1, 3)
+        steps_split.setSizes([280, 820])
+        workflow_layout.addWidget(steps_split, 1)
+        detail_split.addWidget(workflow_card)
+        detail_split.setStretchFactor(0, 3)
+        detail_split.setStretchFactor(1, 4)
+        detail_split.setSizes([360, 470])
 
-        sheet_split.addWidget(detail_pane)
-        sheet_split.setStretchFactor(0, 1)
-        sheet_split.setStretchFactor(1, 4)
-        sheet_split.setSizes([280, 1000])
-        layout.addWidget(sheet_split, 1)
+        content_split.addWidget(detail_split)
+        content_split.setStretchFactor(0, 1)
+        content_split.setStretchFactor(1, 5)
+        content_split.setSizes([280, 1160])
+        outer.addWidget(content_split, 1)
 
         footer = QLabel(
             "Sicurezza: file/readelf/nm/strings/objdump/ROPgadget analizzano il file senza avviarlo. "
-            "La ricerca offset avvia il binario locale solo dopo una conferma: usala su challenge fidate e in VM/sandbox."
+            "La ricerca offset avvia il binario locale solo dopo una conferma: usa challenge fidate in VM/sandbox."
         )
         footer.setObjectName("appSubtitle")
         footer.setWordWrap(True)
-        layout.addWidget(footer)
-        self.tabs.addTab(tab, "Cheat Sheet")
+        outer.addWidget(footer)
+
         self._filter_cheatsheet()
+
+    def _open_cheatsheet_window(self) -> None:
+        """Mostra il Cheat Sheet in una finestra indipendente non modale."""
+        dialog = getattr(self, "cheatsheet_dialog", None)
+        if dialog is None:
+            return
+        self._refresh_cheatsheet_command()
+        dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
 
     def _filter_cheatsheet(self) -> None:
         """Filtra le schede per testo e categoria."""
@@ -1106,7 +1214,7 @@ class MainWindow(QMainWindow):
         self.offset_edit.setPlaceholderText(offset_hint)
         if result.findings:
             self.detector_list.setCurrentRow(0)
-        self._log("Ricognizione completata; seleziona un detector o apri Exploit Lab.")
+        self._log("Ricognizione completata; seleziona un detector, apri Exploit Lab o consulta il Cheat Sheet separato.")
         self.status_label.setText("Analisi completata")
         self.analyze_button.setEnabled(True)
         if hasattr(self, "cheat_steps"):

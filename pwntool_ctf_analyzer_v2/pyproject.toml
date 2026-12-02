@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pwntool-ctf-triage"
-version = "1.5.0"
+version = "1.5.1"
 description = "Analisi ELF e laboratorio didattico di Binary Exploitation per CTF autorizzate"
 readme = "README.md"
 requires-python = ">=3.10"

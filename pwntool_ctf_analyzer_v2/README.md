@@ -1,4 +1,4 @@
-# Pwntool CTF Lab — versione 1.5.0
+# Pwntool CTF Lab — versione 1.5.1
 
 Laboratorio Python per **ricognizione ELF, studio delle vulnerabilità e Binary Exploitation didattico** su challenge CTF intenzionalmente vulnerabili. CLI e GUI condividono il core; nessun servizio AI/LLM è richiesto.
 
@@ -36,6 +36,7 @@ Una confidenza del detector non è una probabilità né una prova di sfruttabili
 - **Esecuzione interattiva**: la GUI avvia lo script in un processo separato, mostra stdout/stderr e consente di inviare input. Per modalità remota è necessario inserire esplicitamente `host:porta` e confermare la titolarità/autorizzazione del servizio CTF.
 - **Editor e export**: lo script generato può essere modificato, salvato come `.py` ed eseguito dalla GUI o dalla CLI.
 - **Interfaccia rinnovata**: tema scuro ad alto contrasto, intestazione con stato dell'analisi, pannelli distinti, tab leggibili, pulsante primario evidenziato e carattere monospaziato per codice e log.
+- **Cheat Sheet in finestra indipendente**: si apre dal pulsante dedicato nell'intestazione della finestra principale. È non modale, ridimensionabile e resta separata dai pannelli di analisi. La teoria e la procedura hanno aree distinte; gli argomenti sono a sinistra, la spiegazione sopra e i passaggi/output sotto. La finestra principale resta disponibile per analizzare il binario o consultare Exploit Lab.
 
 I template sono punti di partenza spiegati e ispezionabili, non exploit universali. I parametri dipendenti dal protocollo del challenge (prompt, framing della leak, libc e offset) vanno verificati.
 
@@ -99,7 +100,7 @@ pwntool_ctf_analyzer/
 
 ## 3. Cheat Sheet e laboratori guidati
 
-Nella GUI la scheda **Cheat Sheet** affianca alla spiegazione semplice una **Procedura operativa**. A sinistra si seleziona l'argomento; in alto si può cercare una parola o filtrare per categoria. Sotto la spiegazione sono mostrati i passaggi numerati, ciascuno contrassegnato come:
+Nella GUI il pulsante **Apri Cheat Sheet** nell'intestazione apre una finestra didattica indipendente e ridimensionabile, senza occupare spazio nei tab dell'analisi. A sinistra si seleziona l'argomento; in alto si può cercare una parola o filtrare per categoria. Nella colonna destra la spiegazione teorica occupa il pannello superiore, mentre la procedura, i comandi e l'output hanno un pannello inferiore separato. La finestra principale resta utilizzabile mentre il Cheat Sheet è aperto. I passaggi sono contrassegnati come:
 
 - **Automatico**: richiama funzioni già implementate nel core, per esempio la ricognizione ELF o l'apertura della vista ABI.
 - **Guidato**: esegue un comando statico predefinito (`file`, `readelf`, `strings`, `nm`, `objdump`, GDB batch e ROPgadget se installato), oppure porta lo studente all'Exploit Lab con la tecnica selezionata.
@@ -468,3 +469,11 @@ PYTHONPATH="$PWD" .venv/bin/python -c "import pwntool.core; print('CORE OK:', pw
 ./avvia_gui.sh
 ```
 
+
+
+## 10. Novità della versione 1.5.1
+
+- Il Cheat Sheet non occupa più un tab nella finestra principale: si apre con **Apri Cheat Sheet** in una finestra autonoma non modale.
+- La finestra è ridimensionabile, ha dimensioni iniziali maggiori e separa visivamente argomenti, teoria, procedura, comandi e output.
+- Si può lasciare il manuale aperto e tornare alla finestra principale per analizzare il binario o usare Exploit Lab.
+- Le azioni e i worker restano condivisi con il core: non è stata duplicata la logica di analisi.
